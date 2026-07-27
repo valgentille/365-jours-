@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens ported 1:1 from the StartupChallenge.jsx prototype.
+ * Theme is switched via `data-theme` on <html>, not prefers-color-scheme,
+ * matching the prototype's manual light/dark toggle.
+ */
+:root,
+[data-theme="light"] {
+  --bg: #f3f4f7;
+  --bg-elevated: #ffffff;
+  --ink: #161a23;
+  --ink-soft: #5b6272;
+  --line: #dee1e8;
+  --primary: #16214e;
+  --primary-soft: #2a3670;
+  --accent: #de9f3d;
+  --accent-soft: #f3d9a6;
+  --success: #2f9e82;
+  --danger: #b8451f;
+  --cell-empty: #e4e6ec;
+}
+
+[data-theme="dark"] {
+  --bg: #0e111a;
+  --bg-elevated: #171b27;
+  --ink: #e7e9f0;
+  --ink-soft: #9aa1b2;
+  --line: #262b3a;
+  --primary: #8792dd;
+  --primary-soft: #4a56a0;
+  --accent: #f0b24e;
+  --accent-soft: #4a3a1c;
+  --success: #4fc79a;
+  --danger: #e1785a;
+  --cell-empty: #1f2432;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-elevated: var(--bg-elevated);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-cell-empty: var(--cell-empty);
+
+  --font-display: var(--font-space-grotesk), sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), monospace;
+  --font-sans: var(--font-inter), sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}

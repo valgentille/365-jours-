@@ -1,0 +1,175 @@
+// Prisma schema — 365 Startup Challenge AI
+// Isolation rule enforced at the query layer everywhere: every read/write on
+// JournalEntry, AiAnalysis, UserBadge and Session MUST be scoped by userId
+// taken from the authenticated session, never from client-supplied input.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  emailVerified DateTime? @map("email_verified")
+  passwordHash  String    @map("password_hash")
+  name          String?
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  journalEntries      JournalEntry[]
+  aiAnalyses          AiAnalysis[]
+  badges              UserBadge[]
+  sessions            Session[]
+  verificationTokens  EmailVerificationToken[]
+  passwordResetTokens PasswordResetToken[]
+
+  @@map("users")
+}
+
+model JournalEntry {
+  id     String @id @default(cuid())
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Sequential day of the 365-day challenge, assigned server-side per user.
+  dayNumber Int      @map("day_number")
+  entryDate DateTime @default(now()) @map("entry_date")
+
+  projectName  String  @map("project_name")
+  mood         Int // 1..5, validated in zod schema
+  timeWorked   String  @map("time_worked")
+  goalToday    String  @map("goal_today")
+  didToday     String  @map("did_today")
+  worked       String
+  didntWork    String  @map("didnt_work")
+  problems     String
+  decisions    String
+  results      String
+  prospects    Int     @default(0)
+  clients      Int     @default(0)
+  revenue      Decimal @default(0) @db.Decimal(12, 2)
+  expenses     Decimal @default(0) @db.Decimal(12, 2)
+  lessons      String
+  goalTomorrow String  @map("goal_tomorrow")
+  notes        String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  aiAnalysis AiAnalysis?
+
+  @@unique([userId, dayNumber])
+  @@index([userId, entryDate])
+  @@map("journal_entries")
+}
+
+model AiAnalysis {
+  id             String       @id @default(cuid())
+  journalEntryId String       @unique @map("journal_entry_id")
+  journalEntry   JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+
+  // Denormalized so isolation checks / dashboard queries never need a join.
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  note          Int
+  positifs      String[]
+  erreurs       String[]
+  pourquoi      String
+  ameliorations String[]
+  habitudes     String
+  top3Demain    String[] @map("top3_demain")
+  encouragement String
+
+  model     String // Anthropic model id used, kept for audit
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@map("ai_analyses")
+}
+
+// Static catalog of badge definitions (seeded once, not user data).
+model Badge {
+  id          String      @id // slug, e.g. "first", "week", "client"
+  label       String
+  description String
+  users       UserBadge[]
+
+  @@map("badges")
+}
+
+model UserBadge {
+  id       String   @id @default(cuid())
+  userId   String   @map("user_id")
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeId  String   @map("badge_id")
+  badge    Badge    @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+  earnedAt DateTime @default(now()) @map("earned_at")
+
+  @@unique([userId, badgeId])
+  @@map("user_badges")
+}
+
+// Revocable server-side session record. Auth uses JWT for the Credentials
+// provider (Auth.js requirement), but every JWT carries a `sid` that must
+// match a live, non-revoked row here — this is what makes "logout everywhere"
+// and forced revocation possible despite the stateless token.
+model Session {
+  id         String    @id @default(cuid())
+  userId     String    @map("user_id")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique @map("token_hash")
+  ipAddress  String?   @map("ip_address")
+  userAgent  String?   @map("user_agent")
+  expiresAt  DateTime  @map("expires_at")
+  revokedAt  DateTime? @map("revoked_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  lastUsedAt DateTime  @default(now()) @map("last_used_at")
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+// Backs login rate limiting: count recent failed attempts by email and/or IP.
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ipAddress String?  @map("ip_address")
+  success   Boolean
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([email, createdAt])
+  @@index([ipAddress, createdAt])
+  @@map("login_attempts")
+}
